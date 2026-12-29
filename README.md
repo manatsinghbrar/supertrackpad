@@ -12,6 +12,8 @@ The trackpad buzzes when a slider reaches its limit and when a swipe has gone fa
 
 Launch at Login is in the menu bar menu. Turn it off before deleting or moving the app.
 
+Requires an Apple silicon MacBook, macOS 14 or later, and the Xcode Command Line Tools (`xcode-select --install`).
+
 Build: `./build.sh`, then `open build/SuperTrackpad.app` and allow it in System Settings > Privacy & Security > Accessibility.
 
 Logs: `log stream --level info --predicate 'subsystem == "local.supertrackpad"'`
@@ -19,3 +21,7 @@ Logs: `log stream --level info --predicate 'subsystem == "local.supertrackpad"'`
 Remove: quit from the menu bar icon, delete this folder, and remove SuperTrackpad from the Accessibility list.
 
 Finger tracking, haptics, brightness and seeking use private Apple frameworks, so a macOS update can break them.
+
+## License
+
+[MIT](LICENSE)
