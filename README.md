@@ -1,0 +1,21 @@
+# SuperTrackpad
+
+Hold Right ⌘ to turn the MacBook trackpad into a control pad. Release it to close; releasing before you lift your finger cancels a swipe.
+
+- Right edge: slide for volume
+- Left edge: slide for brightness (built-in display)
+- Top: tap previous, play/pause, next; slide left/right to seek back or forward in the current music or video, then lift
+- Middle: swipe left/right for half screen, up to maximize, down to minimize
+- Middle, two-finger tap: show the first six Dock apps; slide to one and lift to open it. Lift outside the grid to cancel, or two-finger tap again to close
+
+The trackpad buzzes when a slider reaches its limit and when a swipe has gone far enough to move the window or seek.
+
+Launch at Login is in the menu bar menu. Turn it off before deleting or moving the app.
+
+Build: `./build.sh`, then `open build/SuperTrackpad.app` and allow it in System Settings > Privacy & Security > Accessibility.
+
+Logs: `log stream --level info --predicate 'subsystem == "local.supertrackpad"'`
+
+Remove: quit from the menu bar icon, delete this folder, and remove SuperTrackpad from the Accessibility list.
+
+Finger tracking, haptics, brightness and seeking use private Apple frameworks, so a macOS update can break them.
