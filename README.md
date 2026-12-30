@@ -31,6 +31,8 @@ Remove: quit from the menu bar icon, delete this folder, and remove SuperTrackpa
 
 Finger tracking, haptics, brightness and seeking use private Apple frameworks, so a macOS update can break them.
 
+Want to help? See [CONTRIBUTING.md](CONTRIBUTING.md).
+
 ## License
 
 [MIT](LICENSE)
