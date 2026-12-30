@@ -1,10 +1,10 @@
 #!/bin/zsh
-# Runs the gesture tests, then builds and signs build/SuperTrackpad.app.
+# Runs the tests, then builds and signs build/SuperTrackpad.app.
 set -euo pipefail
 cd "${0:A:h}"
 app=build/SuperTrackpad.app
 mkdir -p $app/Contents/MacOS
-swiftc -swift-version 5 Sources/Gesture.swift Sources/SnapRecord.swift Tests/main.swift -o build/tests & tests=$!
+swiftc -swift-version 5 Sources/Gesture.swift Sources/SnapRecord.swift Sources/ShortcutList.swift Tests/main.swift -o build/tests & tests=$!
 swiftc -swift-version 5 -O -target arm64-apple-macosx14.0 Sources/*.swift -o $app/Contents/MacOS/SuperTrackpad & main=$!
 wait $tests; wait $main
 build/tests

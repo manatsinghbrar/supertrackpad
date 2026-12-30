@@ -141,7 +141,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.zone = nil
         model.snap = nil
         model.seek = nil
-        model.launcherApps = nil
+        model.launcherTiles = nil
         model.selectedApp = nil
         model.volume = Volume.level
         model.isMuted = Volume.isMuted
@@ -204,13 +204,22 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             log.info("Snap: \(String(describing: snap), privacy: .public)")
             WindowSnapper.perform(snap)
         case .toggleLauncher:
-            model.launcherApps = tracker.isLauncherOpen ? LauncherApp.fromDock() : nil
+            guard tracker.isLauncherOpen else {
+                model.launcherTiles = nil
+                return
+            }
+            model.launcherTiles = [] // empty tiles until the list arrives
+            LauncherTile.load { [weak self] tiles in
+                // The launcher may have closed in the meantime.
+                guard let self, isOpen, model.launcherTiles != nil else { return }
+                model.launcherTiles = tiles
+            }
         case .launch(let index):
-            let apps = model.launcherApps ?? []
-            model.launcherApps = nil
-            guard apps.indices.contains(index) else { return }
+            let tiles = model.launcherTiles ?? []
+            model.launcherTiles = nil
+            guard tiles.indices.contains(index) else { return }
             log.info("Launch: tile \(index)")
-            apps[index].open()
+            tiles[index].open()
         }
     }
 }

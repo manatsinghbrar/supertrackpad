@@ -104,4 +104,9 @@ let half = SnapRecord(snap: .left, original: CGRect(x: 90, y: 90, width: 500, he
 expect(half.isInPlace(CGRect(x: 0, y: 25, width: 714, height: 870)), "a rounded size still counts as snapped")
 expect(!half.isInPlace(CGRect(x: 40, y: 25, width: 720, height: 875)), "a moved window is no longer snapped")
 expect(!half.isInPlace(CGRect(x: 0, y: 25, width: 600, height: 875)), "a resized window is no longer snapped")
-print("Gesture tests passed")
+
+let idA = "0D1F2A3B-0000-4000-8000-00000000000A", idB = "0D1F2A3B-0000-4000-8000-00000000000B"
+expect(ShortcutEntry.parse("Focus (work) (\(idA))\n--help (\(idB))\n")
+        == [ShortcutEntry(name: "Focus (work)", id: idA), ShortcutEntry(name: "--help", id: idB)], "shortcut names keep brackets")
+expect(ShortcutEntry.parse("").isEmpty && ShortcutEntry.parse("Error (not an id)\nplain").isEmpty, "other lines are not shortcuts")
+print("Tests passed")

@@ -9,7 +9,7 @@ final class OverlayModel: ObservableObject {
     @Published var volume: CGFloat?
     @Published var isMuted = false
     @Published var brightness: CGFloat?
-    @Published var launcherApps: [LauncherApp]? // nil while the launcher is closed
+    @Published var launcherTiles: [LauncherTile]? // nil while the launcher is closed
     @Published var selectedApp: Int?
 }
 
@@ -33,7 +33,7 @@ struct OverlayView: View {
                             }
                         }
                         .frame(height: top)
-                        if let apps = model.launcherApps { launcher(apps) } else { windowArea }
+                        if let tiles = model.launcherTiles { launcher(tiles) } else { windowArea }
                     }
                     level(model.volume, icon: model.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", active: model.zone == .volume)
                         .frame(width: edge)
@@ -96,25 +96,25 @@ struct OverlayView: View {
             .padding(gap / 2)
     }
 
-    private func launcher(_ apps: [LauncherApp]) -> some View {
+    private func launcher(_ tiles: [LauncherTile]) -> some View {
         VStack(spacing: 0) {
             ForEach(0..<Zone.launcherRows, id: \.self) { row in
                 HStack(spacing: 0) {
                     ForEach(0..<Zone.launcherColumns, id: \.self) { column in
-                        appTile(apps, index: row * Zone.launcherColumns + column)
+                        launcherTile(tiles, index: row * Zone.launcherColumns + column)
                     }
                 }
             }
         }
     }
 
-    private func appTile(_ apps: [LauncherApp], index: Int) -> some View {
-        tile(active: apps.indices.contains(index) && model.selectedApp == index)
+    private func launcherTile(_ tiles: [LauncherTile], index: Int) -> some View {
+        tile(active: tiles.indices.contains(index) && model.selectedApp == index)
             .overlay {
-                if apps.indices.contains(index) {
+                if tiles.indices.contains(index) {
                     VStack(spacing: 4) {
-                        Image(nsImage: apps[index].icon).resizable().frame(width: 48, height: 48)
-                        Text(apps[index].name).font(.system(size: 12, weight: .medium)).lineLimit(1)
+                        Image(nsImage: tiles[index].icon).resizable().frame(width: 48, height: 48)
+                        Text(tiles[index].name).font(.system(size: 12, weight: .medium)).lineLimit(1)
                     }
                     .padding(.horizontal, 6)
                 }
@@ -139,7 +139,7 @@ struct OverlayView: View {
                     Text(caption).font(.system(size: 14, weight: .medium))
                     if model.snap == nil {
                         Text("Spread two fingers to place it").font(.system(size: 12)).opacity(0.75)
-                        Text("Two-finger tap for apps").font(.system(size: 12)).opacity(0.75)
+                        Text("Two-finger tap for apps and shortcuts").font(.system(size: 12)).opacity(0.75)
                     }
                 }
                     .shadow(color: .black.opacity(0.8), radius: 2)

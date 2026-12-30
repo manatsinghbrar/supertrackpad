@@ -7,7 +7,9 @@ Hold Right ⌘ (or Right ⌥, chosen in the menu bar menu) to turn the MacBook t
 - Top: tap previous, play/pause, next; slide left/right to seek back or forward in the current music or video, then lift
 - Middle: swipe left/right for half screen, up to maximize, down to minimize. Repeat the same half-screen or maximize swipe to put the window back
 - Middle, two fingers: spread them to mark opposite corners of where the window should go, then lift. The middle stands for the whole screen, and edges line up to twelfths of its width and sixths of its height. Pinch the fingers together before lifting to cancel
-- Middle, two-finger tap: show the first six Dock apps; slide to one and lift to open it. Lift outside the grid to cancel, or two-finger tap again to close
+- Middle, two-finger tap: show six tiles, your shortcuts first and then Dock apps; slide to one and lift to open it. Lift outside the grid to cancel, or two-finger tap again to close
+
+To add your own actions, make a folder named `SuperTrackpad` in the Shortcuts app. Its first six shortcuts become launcher tiles, and Dock apps fill the rest.
 
 The trackpad buzzes when a slider reaches its limit and when a swipe has gone far enough to move the window or seek.
 
