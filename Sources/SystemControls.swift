@@ -197,7 +197,7 @@ enum WindowSnapper {
 
     /// Target in Accessibility coordinates, whose origin is the top-left of the primary screen.
     private static func target(for snap: Snap, windowFrame: CGRect) -> CGRect? {
-        guard let primary = NSScreen.screens.first else { return nil }
+        guard let part = snap.area, let primary = NSScreen.screens.first else { return nil }
         let areas = NSScreen.screens.map { screen -> (full: CGRect, visible: CGRect) in
             (flip(screen.frame, primary.frame.maxY), flip(screen.visibleFrame, primary.frame.maxY))
         }
@@ -205,10 +205,9 @@ enum WindowSnapper {
             let common = rect.intersection(windowFrame)
             return common.isNull ? 0 : common.width * common.height
         }
-        guard var area = areas.max(by: { overlap($0.full) < overlap($1.full) })?.visible else { return nil }
-        if snap != .maximize { area.size.width /= 2 }
-        if snap == .right { area.origin.x += area.width }
-        return area
+        guard let area = areas.max(by: { overlap($0.full) < overlap($1.full) })?.visible else { return nil }
+        return CGRect(x: area.minX + part.minX * area.width, y: area.minY + part.minY * area.height,
+                      width: part.width * area.width, height: part.height * area.height)
     }
 
     private static func flip(_ rect: CGRect, _ primaryHeight: CGFloat) -> CGRect {

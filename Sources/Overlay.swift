@@ -124,17 +124,23 @@ struct OverlayView: View {
 
     private var windowArea: some View {
         GeometryReader { proxy in
-            ZStack(alignment: model.snap == .right ? .trailing : model.snap == .minimize ? .bottom : .leading) {
+            ZStack(alignment: .topLeading) {
                 tile(active: false)
                 if let snap = model.snap {
+                    let size = proxy.size
+                    // Minimize has no area: show a bar at the bottom.
+                    let area = snap.area ?? CGRect(x: 0, y: 1 - 14 / size.height, width: 1, height: 14 / size.height)
                     RoundedRectangle(cornerRadius: 14)
                         .fill(Color.accentColor.opacity(0.7))
-                        .frame(width: snap == .left || snap == .right ? proxy.size.width / 2 : nil,
-                               height: snap == .minimize ? 14 : nil)
+                        .frame(width: area.width * size.width, height: area.height * size.height)
+                        .offset(x: area.minX * size.width, y: area.minY * size.height)
                 }
                 VStack(spacing: 4) {
                     Text(caption).font(.system(size: 14, weight: .medium))
-                    if model.snap == nil { Text("Two-finger tap for apps").font(.system(size: 12)).opacity(0.75) }
+                    if model.snap == nil {
+                        Text("Spread two fingers to place it").font(.system(size: 12)).opacity(0.75)
+                        Text("Two-finger tap for apps").font(.system(size: 12)).opacity(0.75)
+                    }
                 }
                     .shadow(color: .black.opacity(0.8), radius: 2)
                     .frame(maxWidth: .infinity, maxHeight: .infinity)
@@ -149,6 +155,7 @@ struct OverlayView: View {
         case .right: return "Right half"
         case .maximize: return "Maximize"
         case .minimize: return "Minimize"
+        case .place: return "Place window"
         case nil: return "Swipe to move window"
         }
     }

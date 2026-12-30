@@ -8,13 +8,36 @@ struct Touch: Equatable {
 }
 
 enum MediaButton: Int, CaseIterable { case previous, playPause, next }
-enum Snap: Equatable { case left, right, maximize, minimize }
+
+enum Snap: Equatable {
+    case left, right, maximize, minimize
+    case place(CGRect)
+
+    /// The part of the screen the window fills, as fractions from the top-left corner; nil for minimize.
+    var area: CGRect? {
+        switch self {
+        case .left: return CGRect(x: 0, y: 0, width: 0.5, height: 1)
+        case .right: return CGRect(x: 0.5, y: 0, width: 0.5, height: 1)
+        case .maximize: return CGRect(x: 0, y: 0, width: 1, height: 1)
+        case .minimize: return nil
+        case .place(let area): return area
+        }
+    }
+
+    var isPlacement: Bool {
+        if case .place = self { return true }
+        return false
+    }
+}
 
 enum Zone: Equatable {
     static let edgeWidth: CGFloat = 0.10
     static let topHeight: CGFloat = 0.26
     static let launcherColumns = 3
     static let launcherRows = 2
+    // Twelve columns give halves, thirds and quarters; six rows give halves and thirds.
+    private static let gridColumns: CGFloat = 12
+    private static let gridRows: CGFloat = 6
 
     case volume, brightness, media(MediaButton), window
 
@@ -33,6 +56,22 @@ enum Zone: Equatable {
         let row = Int((1 - y / (1 - topHeight)) * CGFloat(launcherRows))
         return min(row, launcherRows - 1) * launcherColumns + min(column, launcherColumns - 1)
     }
+
+    /// The screen area with two fingers at opposite corners, the middle area standing for the whole screen.
+    /// Nil when the fingers are closer than a quarter of the width or a third of the height.
+    static func placement(_ a: Touch, _ b: Touch) -> CGRect? {
+        func column(_ x: CGFloat) -> CGFloat {
+            (min(max((x - edgeWidth) / (1 - 2 * edgeWidth), 0), 1) * gridColumns).rounded()
+        }
+        func row(_ y: CGFloat) -> CGFloat {
+            (min(max(1 - y / (1 - topHeight), 0), 1) * gridRows).rounded()
+        }
+        let left = min(column(a.x), column(b.x)), top = min(row(a.y), row(b.y))
+        let columns = abs(column(a.x) - column(b.x)), rows = abs(row(a.y) - row(b.y))
+        guard columns >= 3, rows >= 2 else { return nil }
+        return CGRect(x: left / gridColumns, y: top / gridRows,
+                      width: columns / gridColumns, height: rows / gridRows)
+    }
 }
 
 enum Action: Equatable {
@@ -41,6 +80,7 @@ enum Action: Equatable {
 }
 
 /// Follows one finger from landing to lift. The zone it lands in stays active until it lifts.
+/// In the middle, a second finger that joins before the first has moved places the window between them.
 struct GestureTracker {
     static let aspectRatio: CGFloat = 1.55
     private static let swipeDistance: CGFloat = 0.2
@@ -55,6 +95,9 @@ struct GestureTracker {
         var travel: CGFloat = 0
         var fingers: Int
         var isSliding = false
+        var lastTime: Double
+        var partnerStart: Touch?
+        var partner: Touch?
     }
     private var stroke: Stroke?
     private var waitsForAllFingersUp = false
@@ -65,6 +108,9 @@ struct GestureTracker {
     /// The snap that lifting the finger now would perform.
     var pendingSnap: Snap? {
         guard !isLauncherOpen, let stroke, stroke.zone == .window else { return nil }
+        if let partner = stroke.partner {
+            return isTap(stroke, at: stroke.lastTime) ? nil : Zone.placement(stroke.last, partner).map(Snap.place)
+        }
         let dx = (stroke.last.x - stroke.start.x) * Self.aspectRatio
         let dy = stroke.last.y - stroke.start.y
         guard max(abs(dx), abs(dy)) >= Self.swipeDistance else { return nil }
@@ -94,25 +140,37 @@ struct GestureTracker {
         guard var current = stroke else {
             if let first = touches.first {
                 stroke = Stroke(zone: .at(x: first.x, y: first.y), start: first, startTime: time, last: first,
-                                fingers: touches.count)
+                                fingers: touches.count, lastTime: time)
             }
             return nil
         }
-        guard let touch = touches.first(where: { $0.id == current.start.id }) else {
+        let partner = current.partner.flatMap { partner in touches.first { $0.id == partner.id } }
+        // A placement ends when either finger lifts, but the fingers of a tap may lift one at a time.
+        let placementEnded = current.partner != nil && partner == nil && !isTap(current, at: time)
+        guard let touch = touches.first(where: { $0.id == current.start.id }), !placementEnded else {
             let action = liftAction(current, at: time)
             stroke = nil
+            if action == .toggleLauncher || current.partner != nil {
+                waitsForAllFingersUp = !touches.isEmpty // the other finger must not start a new gesture
+            }
             if action == .toggleLauncher {
                 isLauncherOpen.toggle()
-                waitsForAllFingersUp = !touches.isEmpty // the second finger must not start a new gesture
             } else if case .launch = action {
                 isLauncherOpen = false
             }
             return action
         }
         let dy = touch.y - current.last.y
-        let distance = hypot((touch.x - current.start.x) * Self.aspectRatio, touch.y - current.start.y)
-        current.travel = max(current.travel, distance)
+        current.travel = max(current.travel, distance(current.start, touch))
         current.last = touch
+        current.lastTime = time
+        current.partner = partner
+        if let partner, let start = current.partnerStart {
+            current.travel = max(current.travel, distance(start, partner))
+        } else if current.zone == .window, !isLauncherOpen, current.travel < Self.tapDistance {
+            current.partner = touches.first { $0.id != touch.id }
+            current.partnerStart = current.partner
+        }
         current.fingers = max(current.fingers, touches.count)
         // A resting finger jitters, which must not change a level or unmute the Mac.
         if abs(touch.y - current.start.y) >= Self.slideDistance { current.isSliding = true }
@@ -124,8 +182,16 @@ struct GestureTracker {
         }
     }
 
+    private func distance(_ a: Touch, _ b: Touch) -> CGFloat {
+        hypot((a.x - b.x) * Self.aspectRatio, a.y - b.y)
+    }
+
+    private func isTap(_ stroke: Stroke, at time: Double) -> Bool {
+        stroke.travel < Self.tapDistance && time - stroke.startTime < Self.tapDuration
+    }
+
     private func liftAction(_ stroke: Stroke, at time: Double) -> Action? {
-        let isTap = stroke.travel < Self.tapDistance && time - stroke.startTime < Self.tapDuration
+        let isTap = isTap(stroke, at: time)
         switch stroke.zone {
         case .media(let button): return isTap ? .media(button) : pendingSeek.map(Action.seek)
         case .window:

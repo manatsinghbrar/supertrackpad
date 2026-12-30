@@ -67,6 +67,38 @@ _ = deck.update([Touch(id: 4, x: 0.5, y: 0.9)], at: 7)
 expect(deck.update([], at: 7.1) == nil && deck.isLauncherOpen, "lifting outside the grid launches nothing")
 expect(Zone.launcherIndex(x: 0.11, y: 0.73) == 0 && Zone.launcherIndex(x: 0.89, y: 0) == 5, "tile order")
 
+// Placement: two fingers mark opposite corners of the window.
+func place(_ frames: [[Touch]], step: Double = 0.2) -> (pending: Snap?, actions: [Action], tracker: GestureTracker) {
+    var tracker = GestureTracker()
+    var pending: Snap?
+    var actions: [Action] = []
+    for (index, touches) in frames.enumerated() {
+        if let action = tracker.update(touches, at: Double(index) * step) { actions.append(action) }
+        if !touches.isEmpty { pending = tracker.pendingSnap ?? pending }
+    }
+    return (pending, actions, tracker)
+}
+func at(_ id: Int32, _ x: CGFloat, _ y: CGFloat) -> Touch { Touch(id: id, x: x, y: y) }
+let near = [at(1, 0.45, 0.4), at(2, 0.55, 0.4)]
+let topLeft = [at(1, 0.1, 0.74), at(2, 0.5, 0.37)] // corners of the top-left quarter
+let quarter = Snap.place(CGRect(x: 0, y: 0, width: 0.5, height: 0.5))
+
+let drawn = place([[near[0]], near, topLeft, []])
+expect(drawn.pending == quarter && drawn.actions == [.snap(quarter)], "spreading two fingers places the window")
+expect(place([[near[0]], near, topLeft, [topLeft[0]], [at(1, 0.6, 0.4)], []]).actions == [.snap(quarter)],
+       "the second finger lifting first places once, and the first does not start a swipe")
+expect(place([[near[0]], near, topLeft, [topLeft[1]], [at(2, 0.9, 0.4)], []]).actions == [.snap(quarter)],
+       "the first finger lifting first places once")
+expect(place([[near[0]], near, topLeft, near, []]).actions == [], "pinching back together cancels")
+expect(place([topLeft, topLeft, topLeft, topLeft, topLeft, []]).actions == [.snap(quarter)] , "holding still also places")
+expect(place([topLeft, topLeft, []], step: 0.1).actions == [.toggleLauncher], "a quick spread tap still opens the launcher")
+expect(place([[near[0]], near, [near[0]], []], step: 0.05).actions == [.toggleLauncher], "either finger may lift first in a tap")
+expect(place([[at(1, 0.5, 0.4)], [at(1, 0.2, 0.4)], [at(1, 0.2, 0.4), at(2, 0.8, 0.1)], []]).actions == [.snap(.left)],
+       "a finger that joins a swipe is ignored")
+expect(Zone.placement(at(1, 0, 0), at(2, 1, 1)) == CGRect(x: 0, y: 0, width: 1, height: 1), "corners reach the screen edges")
+expect(Zone.placement(at(1, 0.5, 0.37), at(2, 0.9, 0)) == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5), "bottom-right quarter")
+expect(Zone.placement(at(1, 0.4, 0.7), at(2, 0.5, 0.1)) == nil, "too narrow is not a placement")
+
 let half = SnapRecord(snap: .left, original: CGRect(x: 90, y: 90, width: 500, height: 400),
                       snapped: CGRect(x: 0, y: 25, width: 720, height: 875))
 expect(half.isInPlace(CGRect(x: 0, y: 25, width: 714, height: 870)), "a rounded size still counts as snapped")

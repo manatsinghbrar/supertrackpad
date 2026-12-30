@@ -163,8 +163,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.touches = touches
         if model.zone != tracker.zone { model.zone = tracker.zone }
         if model.snap != tracker.pendingSnap {
+            let wasPlacing = model.snap?.isPlacement == true
             model.snap = tracker.pendingSnap
-            if model.snap != nil { haptics?.buzz() }
+            // A placement changes many times while it is drawn, so buzz only when it appears.
+            if let snap = model.snap, !(wasPlacing && snap.isPlacement) { haptics?.buzz() }
         }
         if model.seek != tracker.pendingSeek {
             if model.seek == nil { haptics?.buzz() }
