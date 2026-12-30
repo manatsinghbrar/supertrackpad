@@ -97,6 +97,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             Haptics: \(state(haptics != nil))
             Volume: \(state(Volume.level != nil))
             Brightness: \(state(Brightness.level != nil))
+            Microphone mute: \(state(Microphone.isMuted != nil))
             """
         NSPasteboard.general.clearContents()
         NSPasteboard.general.setString(report, forType: .string)
@@ -145,6 +146,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.selectedApp = nil
         model.volume = Volume.level
         model.isMuted = Volume.isMuted
+        model.isMicMuted = Microphone.isMuted
         model.brightness = Brightness.level
         isOpen = true
         panel.show()
@@ -197,6 +199,16 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .media(let button):
             log.info("Media: \(String(describing: button), privacy: .public)")
             Media.press(button)
+        case .toggleMicrophone:
+            guard let isMuted = Microphone.isMuted else {
+                log.notice("Microphone has no mute switch")
+                return
+            }
+            Microphone.setMuted(!isMuted)
+            let result = Microphone.isMuted
+            model.isMicMuted = result
+            log.notice("Microphone muted: \(result.map(String.init) ?? "unknown", privacy: .public)")
+            if result == !isMuted { haptics?.buzz() }
         case .seek(let seconds):
             log.info("Seek: \(seconds) s")
             Media.seek(by: seconds)

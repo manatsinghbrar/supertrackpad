@@ -26,8 +26,11 @@ expect(run([(0.5, 0.4), (0.52, 0.42)]) == [], "small movement does nothing")
 expect(run([(0.5, 0.4), (0.2, 0.4), (0.5, 0.4)]) == [], "returning cancels a snap")
 
 expect(run([(0.2, 0.9)]) == [.media(.previous)], "tap previous")
-expect(run([(0.5, 0.9)]) == [.media(.playPause)], "tap play/pause")
-expect(run([(0.8, 0.9)]) == [.media(.next)], "tap next")
+expect(run([(0.4, 0.9)]) == [.media(.playPause)], "tap play/pause")
+expect(run([(0.6, 0.9)]) == [.media(.next)], "tap next")
+expect(run([(0.8, 0.9)]) == [.toggleMicrophone], "tap microphone")
+expect(run([(0.8, 0.9), (0.5, 0.9)]) == [], "sliding from the microphone does nothing")
+expect(Zone.at(x: 0.9, y: 0.9) == .microphone, "the microphone reaches the volume strip")
 expect(run([(0.5, 0.9), (0.5, 0.9)], step: 0.4) == [], "long press is not a tap")
 expect(run([(0.5, 0.9), (0.5, 0.5), (0.5, 0.9)]) == [], "slide is not a tap")
 expect(run([(0.3, 0.9), (0.6, 0.9)]) == [.seek(30)], "slide right seeks forward")
@@ -97,6 +100,9 @@ expect(place([[at(1, 0.5, 0.4)], [at(1, 0.2, 0.4)], [at(1, 0.2, 0.4), at(2, 0.8,
        "a finger that joins a swipe is ignored")
 expect(Zone.placement(at(1, 0, 0), at(2, 1, 1)) == CGRect(x: 0, y: 0, width: 1, height: 1), "corners reach the screen edges")
 expect(Zone.placement(at(1, 0.5, 0.37), at(2, 0.9, 0)) == CGRect(x: 0.5, y: 0.5, width: 0.5, height: 0.5), "bottom-right quarter")
+expect(Zone.placement(at(1, 0.17, 0.62), at(2, 0.83, 0.12)) == CGRect(x: 0, y: 0, width: 1, height: 1), "edges are magnetic")
+expect(Zone.placement(at(1, 0.24, 0.49), at(2, 0.76, 0.25)) == CGRect(x: 2.0 / 12, y: 2.0 / 6, width: 8.0 / 12, height: 2.0 / 6),
+       "two steps from an edge is left alone")
 expect(Zone.placement(at(1, 0.4, 0.7), at(2, 0.5, 0.1)) == nil, "too narrow is not a placement")
 
 let half = SnapRecord(snap: .left, original: CGRect(x: 90, y: 90, width: 500, height: 400),

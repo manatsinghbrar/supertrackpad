@@ -8,6 +8,7 @@ final class OverlayModel: ObservableObject {
     @Published var seek: Int?
     @Published var volume: CGFloat?
     @Published var isMuted = false
+    @Published var isMicMuted: Bool? // nil when the microphone cannot be muted
     @Published var brightness: CGFloat?
     @Published var launcherTiles: [LauncherTile]? // nil while the launcher is closed
     @Published var selectedApp: Int?
@@ -30,6 +31,7 @@ struct OverlayView: View {
                         HStack(spacing: 0) {
                             if let seek = model.seek { seekTile(seek) } else {
                                 ForEach(MediaButton.allCases, id: \.self, content: mediaButton)
+                                microphoneButton
                             }
                         }
                         .frame(height: top)
@@ -84,6 +86,20 @@ struct OverlayView: View {
         ]
         return tile(active: model.zone == .media(button))
             .overlay(Image(systemName: icons[button] ?? "").font(.system(size: 20)))
+            .padding(gap / 2)
+    }
+
+    private var microphoneButton: some View {
+        tile(active: model.zone == .microphone)
+            .overlay {
+                if model.isMicMuted == true { RoundedRectangle(cornerRadius: 14).fill(.red.opacity(0.75)) }
+            }
+            .overlay {
+                VStack(spacing: 4) {
+                    Image(systemName: model.isMicMuted == true ? "mic.slash.fill" : "mic.fill").font(.system(size: 20))
+                    Text(model.isMicMuted.map { $0 ? "Muted" : "Mic on" } ?? "N/A").font(.system(size: 11, weight: .medium))
+                }
+            }
             .padding(gap / 2)
     }
 

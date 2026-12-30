@@ -4,24 +4,26 @@ import os
 
 let log = Logger(subsystem: "local.supertrackpad", category: "app")
 
+private func audioAddress(_ selector: AudioObjectPropertySelector,
+                          _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
+    AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
+}
+
+private func defaultDevice(_ selector: AudioObjectPropertySelector) -> AudioDeviceID? {
+    var address = audioAddress(selector, kAudioObjectPropertyScopeGlobal)
+    var id = AudioDeviceID(kAudioObjectUnknown)
+    var size = UInt32(MemoryLayout<AudioDeviceID>.size)
+    let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &id)
+    return status == noErr && id != kAudioObjectUnknown ? id : nil
+}
+
 /// Volume of the current default output. `level` is nil when the device has no software volume.
 enum Volume {
-    private static func address(_ selector: AudioObjectPropertySelector,
-                                _ scope: AudioObjectPropertyScope) -> AudioObjectPropertyAddress {
-        AudioObjectPropertyAddress(mSelector: selector, mScope: scope, mElement: kAudioObjectPropertyElementMain)
-    }
-
-    private static var device: AudioDeviceID? {
-        var address = address(kAudioHardwarePropertyDefaultOutputDevice, kAudioObjectPropertyScopeGlobal)
-        var id = AudioDeviceID(kAudioObjectUnknown)
-        var size = UInt32(MemoryLayout<AudioDeviceID>.size)
-        let status = AudioObjectGetPropertyData(AudioObjectID(kAudioObjectSystemObject), &address, 0, nil, &size, &id)
-        return status == noErr && id != kAudioObjectUnknown ? id : nil
-    }
+    private static var device: AudioDeviceID? { defaultDevice(kAudioHardwarePropertyDefaultOutputDevice) }
 
     static var level: CGFloat? {
         guard let device else { return nil }
-        var address = address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput)
+        var address = audioAddress(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput)
         var settable = DarwinBoolean(false)
         guard AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue else { return nil }
         var value: Float32 = 0
@@ -32,7 +34,7 @@ enum Volume {
 
     static func set(_ level: CGFloat) {
         guard let device else { return }
-        var address = address(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput)
+        var address = audioAddress(kAudioHardwareServiceDeviceProperty_VirtualMainVolume, kAudioObjectPropertyScopeOutput)
         var value = Float32(level)
         let status = AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<Float32>.size), &value)
         if status != noErr { log.error("Setting volume failed: \(status)") }
@@ -40,7 +42,7 @@ enum Volume {
 
     static var isMuted: Bool {
         guard let device else { return false }
-        var address = address(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput)
+        var address = audioAddress(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput)
         var muted: UInt32 = 0
         var size = UInt32(MemoryLayout<UInt32>.size)
         return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &muted) == noErr && muted != 0
@@ -49,10 +51,36 @@ enum Volume {
     /// Sliding up on a muted Mac should make sound, as the volume key does.
     static func unmute() {
         guard let device else { return }
-        var address = address(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput)
+        var address = audioAddress(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput)
         guard AudioObjectHasProperty(device, &address) else { return }
         var muted: UInt32 = 0
         AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &muted)
+    }
+}
+
+/// The Mac's default microphone, for every app that records from it.
+enum Microphone {
+    private static var device: AudioDeviceID? { defaultDevice(kAudioHardwarePropertyDefaultInputDevice) }
+
+    /// Nil when the microphone has no mute switch, as with an iPhone's.
+    static var isMuted: Bool? {
+        guard let device else { return nil }
+        var address = audioAddress(kAudioDevicePropertyMute, kAudioObjectPropertyScopeInput)
+        var settable = DarwinBoolean(false)
+        guard AudioObjectIsPropertySettable(device, &address, &settable) == noErr, settable.boolValue else { return nil }
+        var muted: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        guard AudioObjectGetPropertyData(device, &address, 0, nil, &size, &muted) == noErr else { return nil }
+        return muted != 0
+    }
+
+    /// Read `isMuted` afterwards: the change can fail, and nobody should be told they are muted when they are not.
+    static func setMuted(_ isMuted: Bool) {
+        guard let device else { return }
+        var address = audioAddress(kAudioDevicePropertyMute, kAudioObjectPropertyScopeInput)
+        var value: UInt32 = isMuted ? 1 : 0
+        let status = AudioObjectSetPropertyData(device, &address, 0, nil, UInt32(MemoryLayout<UInt32>.size), &value)
+        if status != noErr { log.error("Muting the microphone failed: \(status)") }
     }
 }
 

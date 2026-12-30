@@ -39,14 +39,14 @@ enum Zone: Equatable {
     private static let gridColumns: CGFloat = 12
     private static let gridRows: CGFloat = 6
 
-    case volume, brightness, media(MediaButton), window
+    case volume, brightness, media(MediaButton), microphone, window
 
     static func at(x: CGFloat, y: CGFloat) -> Zone {
         if x < edgeWidth { return .brightness }
         if x > 1 - edgeWidth { return .volume }
         guard y > 1 - topHeight else { return .window }
-        let third = Int((x - edgeWidth) / (1 - 2 * edgeWidth) * 3)
-        return .media(MediaButton(rawValue: min(third, 2)) ?? .next)
+        let quarter = Int((x - edgeWidth) / (1 - 2 * edgeWidth) * 4)
+        return MediaButton(rawValue: quarter).map(Zone.media) ?? .microphone
     }
 
     /// Launcher tile under a point, counted left to right from the top row; nil outside the middle area.
@@ -58,14 +58,15 @@ enum Zone: Equatable {
     }
 
     /// The screen area with two fingers at opposite corners, the middle area standing for the whole screen.
-    /// Nil when the fingers are closer than a quarter of the width or a third of the height.
+    /// Nil when the area is narrower than a quarter of the width or shorter than a third of the height.
     static func placement(_ a: Touch, _ b: Touch) -> CGRect? {
-        func column(_ x: CGFloat) -> CGFloat {
-            (min(max((x - edgeWidth) / (1 - 2 * edgeWidth), 0), 1) * gridColumns).rounded()
+        // Edges are magnetic: a finger one step away counts as touching, because a sliver of a gap is never wanted.
+        func line(_ fraction: CGFloat, of count: CGFloat) -> CGFloat {
+            let line = (fraction * count).rounded()
+            return line <= 1 ? 0 : line >= count - 1 ? count : line
         }
-        func row(_ y: CGFloat) -> CGFloat {
-            (min(max(1 - y / (1 - topHeight), 0), 1) * gridRows).rounded()
-        }
+        func column(_ x: CGFloat) -> CGFloat { line((x - edgeWidth) / (1 - 2 * edgeWidth), of: gridColumns) }
+        func row(_ y: CGFloat) -> CGFloat { line(1 - y / (1 - topHeight), of: gridRows) }
         let left = min(column(a.x), column(b.x)), top = min(row(a.y), row(b.y))
         let columns = abs(column(a.x) - column(b.x)), rows = abs(row(a.y) - row(b.y))
         guard columns >= 3, rows >= 2 else { return nil }
@@ -76,7 +77,7 @@ enum Zone: Equatable {
 
 enum Action: Equatable {
     case adjustVolume(CGFloat), adjustBrightness(CGFloat), media(MediaButton), seek(Int), snap(Snap)
-    case toggleLauncher, launch(Int)
+    case toggleMicrophone, toggleLauncher, launch(Int)
 }
 
 /// Follows one finger from landing to lift. The zone it lands in stays active until it lifts.
@@ -178,7 +179,7 @@ struct GestureTracker {
         switch current.zone {
         case .volume: return current.isSliding ? .adjustVolume(dy) : nil
         case .brightness: return current.isSliding ? .adjustBrightness(dy) : nil
-        case .media, .window: return nil
+        case .media, .microphone, .window: return nil
         }
     }
 
@@ -194,6 +195,7 @@ struct GestureTracker {
         let isTap = isTap(stroke, at: time)
         switch stroke.zone {
         case .media(let button): return isTap ? .media(button) : pendingSeek.map(Action.seek)
+        case .microphone: return isTap ? .toggleMicrophone : nil
         case .window:
             if isTap, stroke.fingers == 2 { return .toggleLauncher }
             return isLauncherOpen ? selectedApp.map(Action.launch) : pendingSnap.map(Action.snap)
