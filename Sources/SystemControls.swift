@@ -38,6 +38,14 @@ enum Volume {
         if status != noErr { log.error("Setting volume failed: \(status)") }
     }
 
+    static var isMuted: Bool {
+        guard let device else { return false }
+        var address = address(kAudioDevicePropertyMute, kAudioObjectPropertyScopeOutput)
+        var muted: UInt32 = 0
+        var size = UInt32(MemoryLayout<UInt32>.size)
+        return AudioObjectGetPropertyData(device, &address, 0, nil, &size, &muted) == noErr && muted != 0
+    }
+
     /// Sliding up on a muted Mac should make sound, as the volume key does.
     static func unmute() {
         guard let device else { return }
@@ -139,6 +147,10 @@ enum Media {
 }
 
 enum WindowSnapper {
+    // shortcut: closed windows stay listed until quit; prune them if that ever adds up.
+    private static var records: [AXUIElement: SnapRecord] = [:]
+
+    /// Repeating the last snap on a window that has not moved since puts it back.
     static func perform(_ snap: Snap) {
         guard let app = NSWorkspace.shared.frontmostApplication else { return }
         let element = AXUIElementCreateApplication(app.processIdentifier)
@@ -159,7 +171,21 @@ enum WindowSnapper {
             check(AXUIElementSetAttributeValue(window, kAXMinimizedAttribute as CFString, kCFBooleanTrue))
             return
         }
-        guard let frame = frame(of: window), let target = target(for: snap, windowFrame: frame) else { return }
+        guard let current = frame(of: window) else { return }
+        let record = records[window].flatMap { $0.isInPlace(current) ? $0 : nil }
+        if let record, record.snap == snap {
+            log.info("Snap repeated: restoring the window")
+            move(window, to: record.original)
+            records[window] = nil
+            return
+        }
+        guard let target = target(for: snap, windowFrame: current) else { return }
+        move(window, to: target)
+        records[window] = SnapRecord(snap: snap, original: record?.original ?? current,
+                                     snapped: frame(of: window) ?? target)
+    }
+
+    private static func move(_ window: AXUIElement, to target: CGRect) {
         // Size twice: macOS can limit the first resize to what fits at the old position.
         setSize(target.size, of: window)
         var origin = target.origin

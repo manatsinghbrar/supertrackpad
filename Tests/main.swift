@@ -37,12 +37,15 @@ expect(run([(0.3, 0.9), (0.6, 0.9), (0.3, 0.9)]) == [], "returning cancels a see
 expect(run([(0.95, 0.25), (0.95, 0.75)]) == [.adjustVolume(0.5)], "slide volume")
 expect(run([(0.05, 0.75), (0.05, 0.25)]) == [.adjustBrightness(-0.5)], "slide brightness")
 expect(run([(0.95, 0.25), (0.5, 0.75)]) == [.adjustVolume(0.5)], "zone stays locked when finger drifts")
+expect(run([(0.95, 0.5), (0.95, 0.51), (0.95, 0.5)]) == [], "a resting finger does not change volume")
+expect(run([(0.05, 0.5), (0.3, 0.51)]) == [], "sideways drift does not change brightness")
+expect(run([(0.95, 0.25), (0.95, 0.75), (0.95, 0.25)]) == [.adjustVolume(0.5), .adjustVolume(-0.5)], "sliding back still counts")
 expect(Zone.at(x: 1, y: 1) == .volume && Zone.at(x: 0, y: 1) == .brightness, "corners belong to the edges")
 
 var tracker = GestureTracker()
 _ = tracker.update([Touch(id: 1, x: 0.95, y: 0.5)], at: 0)
-let second = tracker.update([Touch(id: 2, x: 0.5, y: 0.1), Touch(id: 1, x: 0.95, y: 0.5)], at: 0.1)
-expect(second == .adjustVolume(0), "a second finger is ignored")
+let second = tracker.update([Touch(id: 2, x: 0.5, y: 0.1), Touch(id: 1, x: 0.95, y: 0.75)], at: 0.1)
+expect(second == .adjustVolume(0.25), "a second finger is ignored")
 
 // Launcher: a two-finger tap opens it, and the slower second finger must not pick an app.
 var deck = GestureTracker()
@@ -63,4 +66,10 @@ _ = deck.update([Touch(id: 4, x: 0.5, y: 0.3)], at: 6)
 _ = deck.update([Touch(id: 4, x: 0.5, y: 0.9)], at: 7)
 expect(deck.update([], at: 7.1) == nil && deck.isLauncherOpen, "lifting outside the grid launches nothing")
 expect(Zone.launcherIndex(x: 0.11, y: 0.73) == 0 && Zone.launcherIndex(x: 0.89, y: 0) == 5, "tile order")
+
+let half = SnapRecord(snap: .left, original: CGRect(x: 90, y: 90, width: 500, height: 400),
+                      snapped: CGRect(x: 0, y: 25, width: 720, height: 875))
+expect(half.isInPlace(CGRect(x: 0, y: 25, width: 714, height: 870)), "a rounded size still counts as snapped")
+expect(!half.isInPlace(CGRect(x: 40, y: 25, width: 720, height: 875)), "a moved window is no longer snapped")
+expect(!half.isInPlace(CGRect(x: 0, y: 25, width: 600, height: 875)), "a resized window is no longer snapped")
 print("Gesture tests passed")

@@ -4,12 +4,12 @@ set -euo pipefail
 cd "${0:A:h}"
 app=build/SuperTrackpad.app
 mkdir -p $app/Contents/MacOS
-swiftc -swift-version 5 Sources/Gesture.swift Tests/main.swift -o build/tests & tests=$!
+swiftc -swift-version 5 Sources/Gesture.swift Sources/SnapRecord.swift Tests/main.swift -o build/tests & tests=$!
 swiftc -swift-version 5 -O -target arm64-apple-macosx14.0 Sources/*.swift -o $app/Contents/MacOS/SuperTrackpad & main=$!
 wait $tests; wait $main
 build/tests
 cp Info.plist $app/Contents/Info.plist
-# A stable identity keeps the Accessibility permission across rebuilds; "-" (ad hoc) does not.
-identity=$(security find-identity -v -p codesigning | awk '/^ *1\)/ {print $2}')
-codesign --force --timestamp=none --sign "${identity:--}" $app
+# A certificate keeps the Accessibility permission across rebuilds; ad hoc ("-") does not.
+# It must be chosen explicitly, because the signature can contain your name and email address.
+codesign --force --timestamp=none --sign "${SIGN_IDENTITY:--}" $app
 echo "Built $PWD/$app"

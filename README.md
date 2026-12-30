@@ -1,11 +1,11 @@
 # SuperTrackpad
 
-Hold Right ⌘ to turn the MacBook trackpad into a control pad. Release it to close; releasing before you lift your finger cancels a swipe.
+Hold Right ⌘ (or Right ⌥, chosen in the menu bar menu) to turn the MacBook trackpad into a control pad. Release it to close; releasing before you lift your finger cancels a swipe.
 
 - Right edge: slide for volume
 - Left edge: slide for brightness (built-in display)
 - Top: tap previous, play/pause, next; slide left/right to seek back or forward in the current music or video, then lift
-- Middle: swipe left/right for half screen, up to maximize, down to minimize
+- Middle: swipe left/right for half screen, up to maximize, down to minimize. Repeat a half-screen or maximize swipe to put the window back
 - Middle, two-finger tap: show the first six Dock apps; slide to one and lift to open it. Lift outside the grid to cancel, or two-finger tap again to close
 
 The trackpad buzzes when a slider reaches its limit and when a swipe has gone far enough to move the window or seek.
@@ -15,6 +15,10 @@ Launch at Login is in the menu bar menu. Turn it off before deleting or moving t
 Requires an Apple silicon MacBook, macOS 14 or later, and the Xcode Command Line Tools (`xcode-select --install`).
 
 Build: `./build.sh`, then `open build/SuperTrackpad.app` and allow it in System Settings > Privacy & Security > Accessibility.
+
+macOS forgets that permission after each rebuild unless you sign with a certificate: `SIGN_IDENTITY="Apple Development" ./build.sh`. The signature can contain your name and email address, so don't share that build.
+
+Reporting a bug: choose Copy Diagnostics in the menu bar menu and paste the result into the issue.
 
 Logs: `log stream --level info --predicate 'subsystem == "local.supertrackpad"'`
 

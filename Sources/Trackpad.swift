@@ -3,7 +3,10 @@ import Foundation
 /// Looks up a function in a private framework; nil if a macOS update removed it.
 func privateSymbol<T>(_ framework: String, _ name: String, as type: T.Type) -> T? {
     let path = "/System/Library/PrivateFrameworks/\(framework).framework/\(framework)"
-    guard let handle = dlopen(path, RTLD_NOW), let symbol = dlsym(handle, name) else { return nil }
+    guard let handle = dlopen(path, RTLD_NOW), let symbol = dlsym(handle, name) else {
+        log.error("\(framework, privacy: .public) has no \(name, privacy: .public)")
+        return nil
+    }
     return unsafeBitCast(symbol, to: type)
 }
 

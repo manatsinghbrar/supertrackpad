@@ -7,6 +7,7 @@ final class OverlayModel: ObservableObject {
     @Published var snap: Snap?
     @Published var seek: Int?
     @Published var volume: CGFloat?
+    @Published var isMuted = false
     @Published var brightness: CGFloat?
     @Published var launcherApps: [LauncherApp]? // nil while the launcher is closed
     @Published var selectedApp: Int?
@@ -34,7 +35,7 @@ struct OverlayView: View {
                         .frame(height: top)
                         if let apps = model.launcherApps { launcher(apps) } else { windowArea }
                     }
-                    level(model.volume, icon: "speaker.wave.2.fill", active: model.zone == .volume)
+                    level(model.volume, icon: model.isMuted ? "speaker.slash.fill" : "speaker.wave.2.fill", active: model.zone == .volume)
                         .frame(width: edge)
                 }
                 ForEach(model.touches, id: \.id) { touch in

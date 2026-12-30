@@ -2,8 +2,6 @@ import AppKit
 import ServiceManagement
 
 final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
-    private static let readyTitle = "Hold Right ⌘ to open"
-
     private let model = OverlayModel()
     private lazy var panel = OverlayPanel(model: model)
     private var tracker = GestureTracker()
@@ -14,6 +12,9 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
     private var statusItem: NSStatusItem?
     private let statusLine = NSMenuItem(title: "Waiting for Accessibility permission…", action: nil, keyEquivalent: "")
     private let loginItem = NSMenuItem(title: "Launch at Login", action: #selector(toggleLaunchAtLogin), keyEquivalent: "")
+
+    private var triggerItems: [NSMenuItem] = []
+    private var readyTitle: String { "Hold \(TriggerKey.saved.name) to open" }
 
     func applicationDidFinishLaunching(_ notification: Notification) {
         addMenuBarIcon()
@@ -47,20 +48,58 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         menu.delegate = self
         menu.addItem(statusLine)
         menu.addItem(.separator())
+        triggerItems = TriggerKey.allCases.map { key in
+            let item = NSMenuItem(title: "Open with \(key.name)", action: #selector(chooseTrigger), keyEquivalent: "")
+            item.target = self
+            item.representedObject = key
+            menu.addItem(item)
+            return item
+        }
+        menu.addItem(.separator())
         loginItem.target = self
         menu.addItem(loginItem)
+        menu.addItem(withTitle: "Copy Diagnostics", action: #selector(copyDiagnostics), keyEquivalent: "").target = self
         menu.addItem(withTitle: "Quit SuperTrackpad", action: #selector(NSApplication.terminate(_:)), keyEquivalent: "q")
         item.menu = menu
         statusItem = item
     }
 
     func menuWillOpen(_ menu: NSMenu) {
+        for item in triggerItems {
+            item.state = item.representedObject as? TriggerKey == TriggerKey.saved ? .on : .off
+        }
         // Read each time: it can also be changed in System Settings.
         switch SMAppService.mainApp.status {
         case .enabled: loginItem.state = .on
         case .requiresApproval: loginItem.state = .mixed
         default: loginItem.state = .off
         }
+    }
+
+    @objc private func chooseTrigger(_ sender: NSMenuItem) {
+        guard let key = sender.representedObject as? TriggerKey else { return }
+        TriggerKey.saved = key
+        guard let tap else { return } // still waiting for permission; the saved key is read once granted
+        tap.trigger = key
+        statusLine.title = readyTitle
+    }
+
+    /// For bug reports: which parts work on this Mac. Contains nothing personal.
+    @objc private func copyDiagnostics() {
+        func state(_ works: Bool) -> String { works ? "available" : "unavailable" }
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "unknown"
+        let report = """
+            SuperTrackpad \(version)
+            macOS \(ProcessInfo.processInfo.operatingSystemVersionString)
+            Trigger: \(TriggerKey.saved.name)
+            Accessibility: \(AXIsProcessTrusted() ? "allowed" : "not allowed")
+            Trackpad: \(state(trackpad != nil))
+            Haptics: \(state(haptics != nil))
+            Volume: \(state(Volume.level != nil))
+            Brightness: \(state(Brightness.level != nil))
+            """
+        NSPasteboard.general.clearContents()
+        NSPasteboard.general.setString(report, forType: .string)
     }
 
     @objc private func toggleLaunchAtLogin() {
@@ -80,10 +119,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
 
     private func startWhenPermitted() {
         if AXIsProcessTrusted() {
-            tap = InputTap(onOpen: { [weak self] in self?.open() ?? false }, onClose: { [weak self] in self?.close() })
+            tap = InputTap(trigger: TriggerKey.saved, onOpen: { [weak self] in self?.open() ?? false }, onClose: { [weak self] in self?.close() })
         }
         guard tap == nil else {
-            statusLine.title = Self.readyTitle
+            statusLine.title = readyTitle
             log.notice("Ready")
             return
         }
@@ -96,7 +135,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
             statusLine.title = "Trackpad not responding. Quit and reopen SuperTrackpad"
             return false
         }
-        statusLine.title = Self.readyTitle
+        statusLine.title = readyTitle
         tracker = GestureTracker()
         model.touches = []
         model.zone = nil
@@ -105,6 +144,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         model.launcherApps = nil
         model.selectedApp = nil
         model.volume = Volume.level
+        model.isMuted = Volume.isMuted
         model.brightness = Brightness.level
         isOpen = true
         panel.show()
@@ -139,7 +179,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate, NSMenuDelegate {
         case .adjustVolume(let delta):
             guard delta != 0, let current = model.volume else { return }
             let level = min(max(current + delta, 0), 1)
-            if delta > 0 { Volume.unmute() }
+            if delta > 0 {
+                Volume.unmute()
+                model.isMuted = false
+            }
             Volume.set(level)
             model.volume = level
             if level != current, level == 0 || level == 1 { haptics?.buzz() }

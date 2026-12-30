@@ -46,6 +46,7 @@ struct GestureTracker {
     private static let swipeDistance: CGFloat = 0.2
     private static let tapDistance: CGFloat = 0.08
     private static let tapDuration = 0.5
+    private static let slideDistance: CGFloat = 0.03
     private static let seekSecondsPerWidth: CGFloat = 100
 
     private struct Stroke {
@@ -53,6 +54,7 @@ struct GestureTracker {
         var last: Touch
         var travel: CGFloat = 0
         var fingers: Int
+        var isSliding = false
     }
     private var stroke: Stroke?
     private var waitsForAllFingersUp = false
@@ -112,10 +114,12 @@ struct GestureTracker {
         current.travel = max(current.travel, distance)
         current.last = touch
         current.fingers = max(current.fingers, touches.count)
+        // A resting finger jitters, which must not change a level or unmute the Mac.
+        if abs(touch.y - current.start.y) >= Self.slideDistance { current.isSliding = true }
         stroke = current
         switch current.zone {
-        case .volume: return .adjustVolume(dy)
-        case .brightness: return .adjustBrightness(dy)
+        case .volume: return current.isSliding ? .adjustVolume(dy) : nil
+        case .brightness: return current.isSliding ? .adjustBrightness(dy) : nil
         case .media, .window: return nil
         }
     }
